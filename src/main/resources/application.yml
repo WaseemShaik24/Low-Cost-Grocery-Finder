@@ -1,0 +1,37 @@
+spring:
+    application:
+        name: Low Cost Grocery Finder
+    profiles:
+        default: ${SPRING_PROFILES_ACTIVE:local}
+    datasource:
+        url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/grocery_db?createDatabaseIfNotExist=true}
+        username: ${SPRING_DATASOURCE_USERNAME:root}
+        password: ${SPRING_DATASOURCE_PASSWORD:}
+    flyway:
+        enabled: ${SPRING_FLYWAY_ENABLED:true}
+        baseline-on-migrate: true
+        clean-disabled: false
+    jpa:
+        open-in-view: false
+        hibernate:
+            ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
+
+app:
+    jwt:
+        secret: ${JWT_SECRET:Y2hhbmdlLXRoaXMtaW4tcHJvZHVjdGlvbi1sb3ctY29zdC1ncm9jZXJ5LWZpbmRlci1jaGVubmFpLXNlY3JldC1rZXktMjAyNg==}
+        expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    seed:
+        enabled: ${APP_SEED_ENABLED:true}
+    quickcommerce:
+        base-url: ${QUICKCOMMERCE_BASE_URL:https://api.quickcommerceapi.com}
+        cache-ttl-minutes: ${QUICKCOMMERCE_CACHE_TTL_MINUTES:15}
+        rate-limit-per-minute: ${QUICKCOMMERCE_RATE_LIMIT_PER_MINUTE:60}
+
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health,info
+    endpoint:
+        health:
+            show-details: when-authorized

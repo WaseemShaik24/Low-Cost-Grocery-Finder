@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grocery Products - Low Cost Grocery Finder</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+<div id="app-navbar"></div>
+
+<main class="container my-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Grocery Products Catalog</h1>
+      <p class="text-muted small mb-0">Search, filter by category, compare Pan-India prices, and add to your shopping list.</p>
+    </div>
+    <a href="/compare.html" class="btn btn-outline-success"><i class="bi bi-bar-chart-line me-1"></i>Price Comparison Tool</a>
+  </div>
+
+  <!-- Search & Filters -->
+  <div class="card border-0 shadow-sm p-3 mb-4 rounded-4">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-5">
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input type="text" id="filter-search" class="form-control" placeholder="Search product or brand...">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <select id="filter-category" class="form-select">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select id="filter-sort" class="form-select">
+          <option value="name:asc">Sort: Name (A - Z)</option>
+          <option value="price:asc">Sort: Lowest Price First</option>
+          <option value="price:desc">Sort: Highest Price First</option>
+          <option value="rating:desc">Sort: Top Rated</option>
+        </select>
+      </div>
+      <div class="col-md-1 d-grid">
+        <button id="filter-btn" class="btn btn-success">Go</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Grid -->
+  <div id="products-grid" class="row g-3">
+    <div class="col-12 text-center py-5 text-muted">Loading products...</div>
+  </div>
+
+  <!-- Pagination -->
+  <nav class="mt-4 d-flex justify-content-center">
+    <ul id="products-pagination" class="pagination"></ul>
+  </nav>
+</main>
+
+<div id="app-footer"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/core.js"></script>
+<script>
+let currentPage = 0;
+
+document.addEventListener('DOMContentLoaded', async () => {
+    renderNavbar('products');
+    renderFooter();
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('search')) document.getElementById('filter-search').value = params.get('search');
+
+    const categories = await api('/api/categories');
+    const catSelect = document.getElementById('filter-category');
+    catSelect.innerHTML = '<option value="">All Categories</option>' +
+        categories.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${c.productCount})</option>`).join('');
+
+    if (params.get('categoryId')) catSelect.value = params.get('categoryId');
+
+    document.getElementById('filter-btn').addEventListener('click', () => loadProducts(0));
+    document.getElementById('filter-search').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadProducts(0);
+    });
+    catSelect.addEventListener('change', () => loadProducts(0));
+    document.getElementById('filter-sort').addEventListener('change', () => loadProducts(0));
+
+    loadProducts(0);
+});
+
+async function loadProducts(page = 0) {
+    currentPage = page;
+    const grid = document.getElementById('products-grid');
+    grid.innerHTML = '<div class="col-12 text-center py-5"><div class="spinner-border text-success"></div></div>';
+
+    const search = document.getElementById('filter-search').value.trim();
+    const categoryId = document.getElementById('filter-category').value;
+    const [sortBy, sortDir] = document.getElementById('filter-sort').value.split(':');
+
+    const qs = new URLSearchParams({ page, size: 12, sortBy, sortDir });
+    if (search) qs.set('search', search);
+    if (categoryId) qs.set('categoryId', categoryId);
+
+    try {
+        const data = await api('/api/products?' + qs.toString());
+        const items = data.content || [];
+        if (!items.length) {
+            grid.innerHTML = '<div class="col-12 text-center py-5 text-muted">No grocery products matched your filters.</div>';
+            document.getElementById('products-pagination').innerHTML = '';
+            return;
+        }
+
+        grid.innerHTML = items.map(p => `
+          <div class="col-sm-6 col-lg-3">
+            <div class="card card-hover h-100 p-3 d-flex flex-column">
+              <div class="d-flex align-items-center gap-3 mb-2">
+                <img src="${escapeHtml(p.imageUrl || '/images/grocery-default.svg')}" onerror="this.onerror=null;this.src='/images/grocery-default.svg';" alt="${escapeHtml(p.name)}" class="product-thumb">
+                <div>
+                  <span class="badge bg-light text-dark border mb-1">${escapeHtml(p.categoryName || 'Grocery')}</span>
+                  <a href="/product-detail.html?id=${p.id}" class="fw-bold text-dark text-decoration-none d-block">${escapeHtml(p.name)}</a>
+                  <div class="text-muted small">${escapeHtml(p.brand || '')} · ${escapeHtml(p.unitSize || '')}</div>
+                </div>
+              </div>
+              <div class="small mb-2">
+                ${renderStars(p.averageRating)} <span class="text-muted">(${p.reviewCount})</span>
+                ${p.available ? '<span class="badge bg-success-subtle text-success ms-1">Available</span>' : '<span class="badge bg-secondary ms-1">Unavailable</span>'}
+              </div>
+              <div class="mt-auto pt-2 border-top">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <div>
+                    <span class="fs-5 fw-bold text-success">${formatPrice(p.lowestPrice)}</span>
+                    ${p.highestPrice && p.highestPrice > p.lowestPrice ? `<small class="text-muted text-decoration-line-through ms-1">${formatPrice(p.highestPrice)}</small>` : ''}
+                  </div>
+                  ${p.maxSavingsPercent > 0 ? `<span class="savings-pill">Save ${p.maxSavingsPercent}%</span>` : ''}
+                </div>
+                <div class="small text-muted mb-2 text-truncate">Best at: <strong>${escapeHtml(p.cheapestStoreName || 'N/A')}</strong></div>
+                <div class="d-flex gap-2">
+                  <a href="/compare.html?productId=${p.id}" class="btn btn-sm btn-outline-success flex-fill">Compare</a>
+                  <button onclick="addToShoppingList(${p.id})" class="btn btn-sm btn-success flex-fill"><i class="bi bi-cart-plus"></i> Add</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        renderPagination(data.number, data.totalPages);
+    } catch (e) {
+        grid.innerHTML = `<div class="col-12"><div class="alert alert-danger">${escapeHtml(e.message)}</div></div>`;
+    }
+}
+
+function renderPagination(current, total) {
+    const ul = document.getElementById('products-pagination');
+    if (total <= 1) { ul.innerHTML = ''; return; }
+    let html = `<li class="page-item ${current === 0 ? 'disabled' : ''}"><button class="page-link" onclick="loadProducts(${current - 1})">Previous</button></li>`;
+    for (let i = 0; i < total; i++) {
+        html += `<li class="page-item ${i === current ? 'active' : ''}"><button class="page-link" onclick="loadProducts(${i})">${i + 1}</button></li>`;
+    }
+    html += `<li class="page-item ${current >= total - 1 ? 'disabled' : ''}"><button class="page-link" onclick="loadProducts(${current + 1})">Next</button></li>`;
+    ul.innerHTML = html;
+}
+</script>
+</body>
+</html>

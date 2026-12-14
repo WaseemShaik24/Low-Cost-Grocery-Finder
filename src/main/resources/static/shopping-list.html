@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping List - Low Cost Grocery Finder</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+<div id="app-navbar"></div>
+
+<main class="container my-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">My Grocery Shopping List</h1>
+      <p class="text-muted small mb-0">Manage quantities and find the cheapest single-store or multi-store shopping plan.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/products.html" class="btn btn-outline-success"><i class="bi bi-plus-circle me-1"></i>Browse Products</a>
+      <a href="/recommendations.html" class="btn btn-success"><i class="bi bi-signpost-split me-1"></i>Optimize Store &amp; Route</a>
+    </div>
+  </div>
+
+  <!-- Quick Add Product -->
+  <div class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-7">
+        <label class="form-label small fw-semibold mb-1">Quick Add Product</label>
+        <select id="quick-add-product" class="form-select"></select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Quantity</label>
+        <input type="number" id="quick-add-qty" class="form-control" value="1" min="1" max="50">
+      </div>
+      <div class="col-md-3 d-grid">
+        <button id="quick-add-btn" class="btn btn-success"><i class="bi bi-plus-lg me-1"></i>Add to List</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shopping-list-container">
+    <div class="text-center py-5"><div class="spinner-border text-success"></div></div>
+  </div>
+</main>
+
+<div id="app-footer"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/core.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    renderNavbar('shopping-list');
+    renderFooter();
+    if (!requireAuth()) return;
+
+    await Promise.all([loadProductDropdown(), loadShoppingList()]);
+
+    document.getElementById('quick-add-btn').addEventListener('click', async () => {
+        const productId = Number(document.getElementById('quick-add-product').value);
+        const quantity = Math.max(1, Number(document.getElementById('quick-add-qty').value || 1));
+        await addToShoppingList(productId, quantity);
+        await loadShoppingList();
+    });
+});
+
+async function loadProductDropdown() {
+    const page = await api('/api/products?size=100&sortBy=name&sortDir=asc');
+    const sel = document.getElementById('quick-add-product');
+    sel.innerHTML = (page.content || []).map(p =>
+        `<option value="${p.id}">${escapeHtml(p.name)} (${escapeHtml(p.unitSize || '')}) - from ${formatPrice(p.lowestPrice)}</option>`
+    ).join('');
+}
+
+async function loadShoppingList() {
+    const box = document.getElementById('shopping-list-container');
+    try {
+        const list = await api('/api/shopping-lists');
+        updateNavCartBadge(list.totalQuantity || 0);
+
+        if (!list.items || !list.items.length) {
+            box.innerHTML = `
+              <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+                <i class="bi bi-basket fs-1 text-muted mb-2"></i>
+                <h5 class="fw-bold">Your shopping list is empty</h5>
+                <p class="text-muted small mb-3">Add everyday groceries above or browse our catalog to start comparing totals.</p>
+                <div><a href="/products.html" class="btn btn-success">Browse Products</a></div>
+              </div>`;
+            return;
+        }
+
+        box.innerHTML = `
+          <div class="row g-4">
+            <div class="col-lg-8">
+              <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                <div class="table-responsive">
+                  <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Product</th>
+                        <th>Lowest Unit Price</th>
+                        <th style="width:140px;">Quantity</th>
+                        <th>Est. Subtotal</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${list.items.map(it => `
+                        <tr>
+                          <td>
+                            <div class="d-flex align-items-center gap-2">
+                              <img src="${escapeHtml(it.imageUrl || '/images/grocery-default.svg')}" onerror="this.onerror=null;this.src='/images/grocery-default.svg';" alt="" style="width:42px;height:42px;object-fit:contain;">
+                              <div>
+                                <a href="/product-detail.html?id=${it.productId}" class="fw-semibold text-dark text-decoration-none">${escapeHtml(it.productName)}</a>
+                                <div class="small text-muted">${escapeHtml(it.unitSize || '')} · Best at ${escapeHtml(it.cheapestStoreLocality || it.cheapestStoreName || 'N/A')}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td class="fw-semibold text-success">${formatPrice(it.lowestUnitPrice)}</td>
+                          <td>
+                            <div class="input-group input-group-sm">
+                              <button class="btn btn-outline-secondary" onclick="updateQty(${it.id}, ${it.quantity - 1})" ${it.quantity <= 1 ? 'disabled' : ''}>-</button>
+                              <input type="text" class="form-control text-center" value="${it.quantity}" readonly>
+                              <button class="btn btn-outline-secondary" onclick="updateQty(${it.id}, ${it.quantity + 1})">+</button>
+                            </div>
+                          </td>
+                          <td class="fw-bold">${formatPrice(it.estimatedLowestTotal)}</td>
+                          <td>
+                            <button class="btn btn-sm btn-outline-danger" onclick="removeItem(${it.id})"><i class="bi bi-trash"></i></button>
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="card-footer bg-white d-flex justify-content-between align-items-center py-3">
+                  <button onclick="clearShoppingList()" class="btn btn-sm btn-outline-danger">Clear List</button>
+                  <span class="small text-muted">${list.totalItems} unique products · ${list.totalQuantity} total items</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-4">
+              <div class="card border-0 shadow-sm rounded-4 p-4">
+                <h2 class="h5 fw-bold mb-3">Estimated Cost Summary</h2>
+                <div class="d-flex justify-content-between mb-2 small">
+                  <span class="text-muted">Highest Store Estimate</span>
+                  <span class="text-decoration-line-through text-muted">${formatPrice(list.estimatedHighestTotal)}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                  <span class="fw-semibold">Lowest Possible Total</span>
+                  <span class="fs-4 fw-bold text-success">${formatPrice(list.estimatedLowestTotal)}</span>
+                </div>
+                <div class="alert alert-success py-2 px-3 small mb-3">
+                  <i class="bi bi-piggy-bank me-1"></i>Potential savings: <strong>${formatPrice(list.potentialSavings)}</strong>
+                </div>
+                <a href="/recommendations.html" class="btn btn-success w-100 fw-semibold py-2">
+                  <i class="bi bi-magic me-1"></i>Compare Stores &amp; Route
+                </a>
+              </div>
+            </div>
+          </div>`;
+    } catch (e) {
+        box.innerHTML = `<div class="alert alert-danger">${escapeHtml(e.message)}</div>`;
+    }
+}
+
+async function updateQty(itemId, qty) {
+    if (qty < 1) return;
+    try {
+        await api(`/api/shopping-lists/items/${itemId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ quantity: qty })
+        });
+        await loadShoppingList();
+    } catch (e) {
+        showToast(e.message, 'danger');
+    }
+}
+
+async function removeItem(itemId) {
+    try {
+        await api(`/api/shopping-lists/items/${itemId}`, { method: 'DELETE' });
+        showToast('Item removed', 'info');
+        await loadShoppingList();
+    } catch (e) {
+        showToast(e.message, 'danger');
+    }
+}
+
+async function clearShoppingList() {
+    try {
+        await api('/api/shopping-lists', { method: 'DELETE' });
+        showToast('Shopping list cleared', 'info');
+        await loadShoppingList();
+    } catch (e) {
+        showToast(e.message, 'danger');
+    }
+}
+</script>
+</body>
+</html>

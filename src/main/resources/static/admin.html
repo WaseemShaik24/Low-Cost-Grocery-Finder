@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Low Cost Grocery Finder</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+<div id="app-navbar"></div>
+
+<main class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1"><i class="bi bi-shield-lock text-danger me-2"></i>Admin Management Console</h1>
+      <p class="text-muted small mb-0">Manage grocery products, stores, store-specific prices, categories, Pan-India locations, users, and reviews.</p>
+    </div>
+  </div>
+
+  <!-- Stats Row -->
+  <div id="admin-stats" class="row g-3 mb-4">
+    <div class="col-12 text-center py-3 text-muted">Loading statistics...</div>
+  </div>
+
+  <!-- Admin Tabs -->
+  <ul class="nav nav-pills mb-4 gap-2" id="adminTabs">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-products">Products</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-stores">Stores</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-prices">Store Prices</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-categories">Categories</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-users">Users</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-reviews">Reviews</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-telemetry">Pan-India &amp; API Telemetry</button></li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- Products Tab -->
+    <div class="tab-pane fade show active" id="tab-products">
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3" id="prod-form-title">Add New Product</h2>
+        <form id="admin-product-form" class="row g-2">
+          <input type="hidden" id="ap-id">
+          <div class="col-md-3"><input type="text" id="ap-name" class="form-control form-control-sm" placeholder="Product Name" required></div>
+          <div class="col-md-2"><input type="text" id="ap-brand" class="form-control form-control-sm" placeholder="Brand"></div>
+          <div class="col-md-2"><input type="text" id="ap-unit" class="form-control form-control-sm" placeholder="Unit (e.g., 5 kg)" required></div>
+          <div class="col-md-3"><select id="ap-cat" class="form-select form-select-sm" required></select></div>
+          <div class="col-md-2">
+            <select id="ap-avail" class="form-select form-select-sm">
+              <option value="true">Available</option>
+              <option value="false">Unavailable</option>
+            </select>
+          </div>
+          <div class="col-md-5"><input type="text" id="ap-desc" class="form-control form-control-sm" placeholder="Description"></div>
+          <div class="col-md-4"><input type="text" id="ap-img" class="form-control form-control-sm" placeholder="Image URL (optional)"></div>
+          <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-success flex-fill">Save Product</button>
+            <button type="button" onclick="resetProductForm()" class="btn btn-sm btn-outline-secondary">Reset</button>
+          </div>
+        </form>
+      </div>
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light"><tr><th>ID</th><th>Name</th><th>Brand</th><th>Unit</th><th>Category</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="admin-products-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stores Tab -->
+    <div class="tab-pane fade" id="tab-stores">
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3" id="store-form-title">Add Store</h2>
+        <form id="admin-store-form" class="row g-2">
+          <input type="hidden" id="as-id">
+          <div class="col-md-4"><input type="text" id="as-name" class="form-control form-control-sm" placeholder="Store Name" required></div>
+          <div class="col-md-3"><input type="text" id="as-locality" class="form-control form-control-sm" placeholder="Locality (e.g., T. Nagar)" required></div>
+          <div class="col-md-5"><input type="text" id="as-address" class="form-control form-control-sm" placeholder="Street Address"></div>
+          <div class="col-md-2"><input type="text" id="as-pin" class="form-control form-control-sm" placeholder="Postal Code"></div>
+          <div class="col-md-2"><input type="number" step="0.1" id="as-x" class="form-control form-control-sm" placeholder="Grid X (0-100)" value="50"></div>
+          <div class="col-md-2"><input type="number" step="0.1" id="as-y" class="form-control form-control-sm" placeholder="Grid Y (0-100)" value="50"></div>
+          <div class="col-md-2"><input type="text" id="as-phone" class="form-control form-control-sm" placeholder="Phone"></div>
+          <div class="col-md-1">
+            <select id="as-active" class="form-select form-select-sm">
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+          </div>
+          <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-success flex-fill">Save Store</button>
+            <button type="button" onclick="resetStoreForm()" class="btn btn-sm btn-outline-secondary">Reset</button>
+          </div>
+        </form>
+      </div>
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light"><tr><th>ID</th><th>Store Name</th><th>Locality</th><th>Coords</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="admin-stores-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prices Tab -->
+    <div class="tab-pane fade" id="tab-prices">
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3">Assign / Update Store Product Price</h2>
+        <form id="admin-price-form" class="row g-2">
+          <div class="col-md-3"><select id="apr-store" class="form-select form-select-sm" required></select></div>
+          <div class="col-md-3"><select id="apr-product" class="form-select form-select-sm" required></select></div>
+          <div class="col-md-2"><input type="number" step="0.01" id="apr-price" class="form-control form-control-sm" placeholder="Price (₹)" required></div>
+          <div class="col-md-2"><input type="number" step="0.01" id="apr-mrp" class="form-control form-control-sm" placeholder="MRP (₹)"></div>
+          <div class="col-md-2 d-grid"><button type="submit" class="btn btn-sm btn-success">Save Price</button></div>
+        </form>
+      </div>
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light"><tr><th>Store</th><th>Product</th><th>Price</th><th>MRP</th><th>Stock</th><th>Actions</th></tr></thead>
+            <tbody id="admin-prices-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Categories Tab -->
+    <div class="tab-pane fade" id="tab-categories">
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3">Add Category</h2>
+        <form id="admin-cat-form" class="row g-2">
+          <div class="col-md-4"><input type="text" id="ac-name" class="form-control form-control-sm" placeholder="Category Name" required></div>
+          <div class="col-md-6"><input type="text" id="ac-desc" class="form-control form-control-sm" placeholder="Description"></div>
+          <div class="col-md-2 d-grid"><button type="submit" class="btn btn-sm btn-success">Add</button></div>
+        </form>
+      </div>
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light"><tr><th>ID</th><th>Name</th><th>Slug</th><th>Products</th><th>Actions</th></tr></thead>
+            <tbody id="admin-cats-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users Tab -->
+    <div class="tab-pane fade" id="tab-users">
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light"><tr><th>ID</th><th>Name</th><th>Email</th><th>Locality</th><th>Roles</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="admin-users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reviews Tab -->
+    <div class="tab-pane fade" id="tab-reviews">
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light"><tr><th>User</th><th>Target</th><th>Rating</th><th>Comment</th><th>Actions</th></tr></thead>
+            <tbody id="admin-reviews-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pan-India & API Telemetry Tab -->
+    <div class="tab-pane fade" id="tab-telemetry">
+      <div id="telemetry-summary" class="row g-3 mb-4"></div>
+
+      <!-- Manage Pan-India Cities -->
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3" id="city-form-title">Add / Update Pan-India City</h2>
+        <form id="admin-city-form" class="row g-2">
+          <input type="hidden" id="acit-id">
+          <div class="col-md-3"><select id="acit-state" class="form-select form-select-sm" required></select></div>
+          <div class="col-md-2"><input type="text" id="acit-name" class="form-control form-control-sm" placeholder="City Name" required></div>
+          <div class="col-md-2"><input type="text" id="acit-pin" class="form-control form-control-sm" placeholder="6-Digit PIN" maxlength="6" required></div>
+          <div class="col-md-1"><input type="number" step="0.0001" id="acit-lat" class="form-control form-control-sm" placeholder="Lat" required></div>
+          <div class="col-md-1"><input type="number" step="0.0001" id="acit-lon" class="form-control form-control-sm" placeholder="Lon" required></div>
+          <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-success flex-fill">Save City</button>
+            <button type="button" onclick="resetCityForm()" class="btn btn-sm btn-outline-secondary">Reset</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <span class="fw-bold">Supported Indian Cities</span>
+          <input type="text" id="admin-city-filter" class="form-control form-control-sm w-auto" placeholder="Filter cities...">
+        </div>
+        <div class="table-responsive" style="max-height: 280px;">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light sticky-top"><tr><th>State</th><th>City</th><th>Default PIN</th><th>Coordinates</th><th>Actions</th></tr></thead>
+            <tbody id="admin-cities-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+          <div class="card border-0 shadow-sm rounded-4 overflow-hidden h-100">
+            <div class="card-header bg-white py-3 fw-bold">PIN Code Platform Coverage</div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle small mb-0">
+                <thead class="table-light"><tr><th>PIN Code</th><th>Total Checks</th><th>Successful</th><th>Last Checked</th></tr></thead>
+                <tbody id="admin-pincov-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card border-0 shadow-sm rounded-4 overflow-hidden h-100">
+            <div class="card-header bg-white py-3 fw-bold">Resolved Location Cache</div>
+            <div class="table-responsive" style="max-height: 240px;">
+              <table class="table table-sm align-middle small mb-0">
+                <thead class="table-light"><tr><th>PIN</th><th>City / State</th><th>Provider</th></tr></thead>
+                <tbody id="admin-loccache-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 fw-bold">Supported Quick-Commerce Platforms</div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+              <tr><th>Code</th><th>Platform</th><th>PIN Required</th><th>Requests</th><th>Failures</th><th>Last Success</th><th>Last Error</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody id="admin-platforms-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="card-header bg-white py-3 fw-bold">Recent API Sync &amp; Error Logs</div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+              <tr><th>Time</th><th>Platform</th><th>PIN</th><th>Query</th><th>Status</th><th>HTTP</th><th>Results</th><th>Error</th></tr>
+            </thead>
+            <tbody id="admin-synclogs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="app-footer"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>
